@@ -3,8 +3,10 @@ name = "wireremit-transfer-service-app"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "dotenv>=0.9.9",
+    "fastapi[standard]>=0.166.0",
     "psycopg[binary]>=3.3.10",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
     "sqlalchemy>=2.1.10",
 ]
 
@@ -12,3 +14,7 @@ dependencies = [
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["app"]
+testpaths = ["app"]

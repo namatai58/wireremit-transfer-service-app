@@ -24,7 +24,7 @@ class Recipient(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
-    full_name: Mapped[str | None] = mapped_column(String(100))
+    full_name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True)
 
 
@@ -47,5 +47,5 @@ class Transfer(Base):
 
     @property
     def total(self) -> Decimal:
-        # Not stored in the database, so calculate it
+        # Not stored in the database, so it is calculated 
         return self.amount + self.fee

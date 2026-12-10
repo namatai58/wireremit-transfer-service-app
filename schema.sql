@@ -9,7 +9,7 @@ CREATE TABLE customers (
 CREATE TABLE recipients (
   id          SERIAL PRIMARY KEY,
   customer_id INTEGER NOT NULL REFERENCES customers(id),
-  full_name   VARCHAR(100) CHECK (full_name ~ '[A-Za-z]'),
+  full_name   VARCHAR(100) NOT NULL CHECK (full_name ~ '^[A-Za-z ''-]+$'),
   email       VARCHAR(255) NOT NULL UNIQUE,
               CHECK (email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   UNIQUE      (id, customer_id)

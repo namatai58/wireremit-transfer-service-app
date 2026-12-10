@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+
 from app.db import get_db
 from app.main import app
 from app.models import Base, Customer, Recipient
