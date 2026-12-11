@@ -72,3 +72,10 @@ def list_transfers(id: Id, db: DbSession, status: TransferStatus | None = None):
         query = query.where(Transfer.status == status)
     query = query.order_by(Transfer.created_at.desc(), Transfer.transfer_id.desc())
     return db.scalars(query).all()
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    from pathlib import Path as FilePath
+    from fastapi.responses import FileResponse
+    return FileResponse(FilePath(__file__).parent / "static" / "index.html")

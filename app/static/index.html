@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiremit Transfers</title>
+<style>
+  :root { --ink:#17212b; --muted:#5d6b7a; --line:#dde3ea; --bg:#f4f6f8; --brand:#0b6e4f; --bad:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:720px; margin:0 auto; }
+  h1 { margin:0; } p.sub { margin:0 0 20px; color:var(--muted); }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
+  h2 { margin:0 0 12px; font-size:1.1rem; }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+  label { display:block; flex:1 1 140px; font-size:.85rem; color:var(--muted); }
+  input, select { width:100%; margin-top:4px; padding:9px; border:1px solid var(--line); border-radius:6px; font:inherit; color:var(--ink); background:#fff; }
+  button { padding:10px 18px; border:0; border-radius:6px; background:var(--brand); color:#fff; font:inherit; cursor:pointer; }
+  button.cancel { padding:4px 10px; background:#fff; color:var(--bad); border:1px solid var(--bad); font-size:.85rem; }
+  #preview, .hint { color:var(--muted); font-size:.9rem; }
+  #message { min-height:1.5em; margin:8px 0 0; color:var(--brand); }
+  #message.error { color:var(--bad); }
+  .scroll { overflow-x:auto; margin-top:12px; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { padding:8px; text-align:left; border-bottom:1px solid var(--line); white-space:nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Wiremit Transfers</h1>
+  <p class="sub">Smart Money Solutions</p>
+
+  <section>
+    <h2>Send money</h2>
+    <form id="send" class="row">
+      <label>Customer ID <input id="customer" type="number" min="1" value="1" required></label>
+      <label>Recipient ID <input id="recipient" type="number" min="1" value="4" required></label>
+      <label>Amount (USD) <input id="amount" type="number" step="0.01" value="100" required></label>
+      <button>Send</button>
+    </form>
+    <p id="preview"></p>
+    <p class="hint">Sample customer → recipient: 1 → 4, 3 → 3, 4 → 1, 6 → 2 or 5.</p>
+    <p id="message" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Transfers for this customer</h2>
+    <div class="row">
+      <label>Status
+        <select id="status">
+          <option value="">All</option>
+          <option>PENDING</option><option>PAID</option><option>FAILED</option><option>CANCELLED</option>
+        </select>
+      </label>
+      <button id="refresh" type="button">Show</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>ID</th><th>Date</th><th>To</th><th>Amount</th><th>Fee</th><th>Total</th><th>Status</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+
+function show(text, isError = false) {
+  $("message").textContent = text;
+  $("message").className = isError ? "error" : "";
+}
+
+async function api(url, options) {
+  const response = await fetch(url, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.detail);
+  return body;
+}
+
+// Preview only: the server calculates the real fee
+function preview() {
+  const cents = Math.round(Number($("amount").value) * 100);
+  const fee = Math.max(200, Math.floor((cents * 3 + 50) / 100));
+  $("preview").textContent = cents >= 1000 && cents <= 100000
+    ? `Fee: USD ${(fee / 100).toFixed(2)} · You pay: USD ${((cents + fee) / 100).toFixed(2)}`
+    : "Amount must be between USD 10.00 and USD 1,000.00.";
+}
+
+async function load() {
+  $("rows").replaceChildren();
+  const status = $("status").value;
+  const query = status ? `?status=${status}` : "";
+  try {
+    const transfers = await api(`/customers/${$("customer").value}/transfers${query}`);
+    for (const t of transfers) {
+      const row = $("rows").insertRow();
+      const date = new Date(t.createdAt).toLocaleString();
+      for (const value of [t.transferId, date, t.recipientId, t.amount, t.fee, t.total, t.status])
+        row.insertCell().textContent = value;
+      const cell = row.insertCell();
+      if (t.status === "PENDING") {
+        const button = document.createElement("button");
+        button.textContent = "Cancel";
+        button.className = "cancel";
+        button.onclick = () => cancel(t.transferId);
+        cell.append(button);
+      }
+    }
+    if (!transfers.length) $("rows").insertRow().insertCell().textContent = "No transfers";
+  } catch (error) {
+    show(error.message, true);
+  }
+}
+
+async function cancel(id) {
+  try {
+    await api(`/transfers/${id}/cancel`, { method: "PATCH" });
+    show(`Transfer ${id} cancelled.`);
+  } catch (error) {
+    show(error.message, true);
+  }
+  load();
+}
+
+$("send").onsubmit = async event => {
+  event.preventDefault();
+  try {
+    const t = await api("/transfers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerId: Number($("customer").value),
+        recipientId: Number($("recipient").value),
+        amount: $("amount").value
+      })
+    });
+    show(`Transfer ${t.transferId} created: USD ${t.total} total, ${t.status}.`);
+    load();
+  } catch (error) {
+    show(error.message, true);
+  }
+};
+
+$("amount").oninput = preview;
+$("refresh").onclick = () => { show(""); load(); };
+$("status").onchange = load;
+$("customer").onchange = load;
+preview();
+load();
+</script>
+</body>
+</html>
